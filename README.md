@@ -71,6 +71,8 @@ constant however busy the program gets. It was written to monitor
   updating it is one short STM transaction and at most one UDP packet.
 - **Sampling saves traffic, not accuracy.** Sampling thins out the samples you
   send. Aggregated statistics always count every reading.
+- **Plain `IO`.** Every action is an ordinary `IO` action, built on `base`,
+  `stm` and `async`. From a monad transformer stack, call them with `liftIO`.
 - **Familiar names.** Aggregated metrics follow the naming of the StatsD daemon
   (`stats.counters.x.count`, `stats.timers.x.mean_90`), so existing dashboards
   and alerts keep working.
@@ -84,7 +86,7 @@ constant however busy the program gets. It was written to monitor
 | Aggregation  | Counts and rates; gauge values; distinct set sizes; timing count, rate, mean, median, standard deviation, minimum, maximum, sum, sum of squares and percentiles |
 | Naming       | Configurable namespace and prefixes; key validation                              |
 | Transport    | UDP to any host and port, with an optional newline after each line               |
-| Monads       | Works in any `MonadIO`; `withStats` needs `MonadUnliftIO`                         |
+| Monads       | Plain `IO`; from another monad, call it with `liftIO`                            |
 
 ### What is not included
 
@@ -135,7 +137,7 @@ If your resolver does not include it, add it to `stack.yaml`:
 
 ```yaml
 extra-deps:
-  - statsd-rupp-0.5.0.2
+  - statsd-rupp-0.6.0
 ```
 
 ## Quick start
@@ -190,9 +192,9 @@ to the code that needs them:
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE ScopedTypeVariables #-}
 
+import Control.Exception (SomeException, throwIO, try)
 import GHC.Clock (getMonotonicTimeNSec)
 import System.Metrics.StatsD
-import UnliftIO (SomeException, throwIO, try)
 
 data Metrics = Metrics
   { requests :: StatCounter,
@@ -232,6 +234,12 @@ handle m req = do
 Use a monotonic clock (`GHC.Clock.getMonotonicTimeNSec`) for durations, so that
 clock adjustments do not produce negative or huge timings.
 
+`try` from `Control.Exception` also catches asynchronous exceptions, such as
+the one a timeout sends to a request that takes too long. That is wanted here:
+the request is timed and counted as an error, and `throwIO` then lets the
+exception carry on. Never swallow such an exception, or the thread cannot be
+stopped.
+
 ### 4. Choose the mode
 
 - If a real StatsD daemon aggregates for you, turn aggregation off with
@@ -255,6 +263,10 @@ With aggregation, `stats.timers.latency.mean_95` is the average of the fastest
 `Stats` handle to your function. If aggregation is on, it also runs a thread
 that flushes statistics. Everything stops when the function returns. A `Stats`
 can be shared between threads.
+
+Everything runs in `IO`. In a `ReaderT` or similar stack, record metrics with
+`liftIO (incrementCounter c 1)`, and run your stack inside the function that
+you give to `withStats`.
 
 ### Registering metrics
 

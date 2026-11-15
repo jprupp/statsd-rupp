@@ -80,6 +80,17 @@ module System.Metrics.StatsD.Internal
   )
 where
 
+import Control.Concurrent (threadDelay)
+import Control.Concurrent.STM
+  ( STM,
+    TVar,
+    atomically,
+    modifyTVar,
+    newTVarIO,
+    readTVar,
+    stateTVar,
+  )
+import Control.Exception (IOException, handle, throwIO)
 import Control.Monad (MonadPlus (..), forM_, forever, guard, unless, void, when)
 import Data.Bool (bool)
 import Data.ByteString (ByteString)
@@ -100,17 +111,6 @@ import Network.Socket qualified as Net
 import Network.Socket.ByteString qualified as Net
 import Text.Printf (printf)
 import Text.Read (readMaybe)
-import UnliftIO (MonadIO, handleIO, liftIO, throwIO)
-import UnliftIO.Concurrent (threadDelay)
-import UnliftIO.STM
-  ( STM,
-    TVar,
-    atomically,
-    modifyTVar,
-    newTVarIO,
-    readTVar,
-    stateTVar,
-  )
 
 -- | Handle to a StatsD client. Create one with
 -- 'System.Metrics.StatsD.withStats'. It can be shared between threads.
@@ -288,7 +288,7 @@ addMetric params key dat =
 
 -- | Register a metric. Throws an 'IOError' if the key is invalid or already
 -- registered.
-newMetric :: (MonadIO m) => Stats -> ByteString -> MetricData -> m ()
+newMetric :: Stats -> ByteString -> MetricData -> IO ()
 newMetric stats key store = do
   unless (validateKey key) $ do
     throwIO $ userError "Metric key is invalid"
@@ -345,8 +345,7 @@ newReading stats key reading = do
 
 -- | Record a reading and, if samples are reported, send it subject to the
 -- sampling rate.
-processSample ::
-  (MonadIO m) => Stats -> Int -> ByteString -> Value -> m ()
+processSample :: Stats -> Int -> ByteString -> Value -> IO ()
 processSample stats sampling key val = do
   idx <- atomically $ newReading stats key val
   when stats.params.samples $
@@ -354,7 +353,7 @@ processSample stats sampling key val = do
       Sample key val sampling idx
 
 -- | Create an empty set of metrics.
-newMetrics :: (MonadIO m) => m (TVar Metrics)
+newMetrics :: IO (TVar Metrics)
 newMetrics = newTVarIO HashMap.empty
 
 -- | Validate a configuration and derive its parameters. Calls 'error' if the
@@ -403,13 +402,13 @@ newStats cfg metrics socket =
     }
 
 -- | Flush statistics every flush interval, forever.
-statsLoop :: (MonadIO m) => Stats -> m ()
+statsLoop :: Stats -> IO ()
 statsLoop stats = forever $ do
   threadDelay (stats.params.flush * 1000)
   statsFlush stats
 
 -- | Send the statistics of all metrics and reset them.
-statsFlush :: (MonadIO m) => Stats -> m ()
+statsFlush :: Stats -> IO ()
 statsFlush stats = do
   mapM_ (send stats)
     =<< atomically
@@ -614,7 +613,7 @@ formatReport report = L.toStrict $ toLazyByteString builder
           byteString e <> "|s"
 
 -- | Send a sample if the sampling rate selects it.
-submit :: (MonadIO m) => Stats -> Sample -> m ()
+submit :: Stats -> Sample -> IO ()
 submit stats sample =
   forM_ (toReport stats.params sample) (send stats)
 
@@ -622,19 +621,26 @@ submit stats sample =
 --
 -- Errors are ignored on purpose: the alternative, failing the code that recorded
 -- a metric because the network is down, is never what a program wants.
-send :: (MonadIO m) => Stats -> Report -> m ()
+--
+-- Only 'IOException' is ignored, which is what the network raises. Anything
+-- else, and in particular an asynchronous exception such as the one that
+-- cancels the calling thread, passes through, so that recording a metric can
+-- never make a thread impossible to stop.
+send :: Stats -> Report -> IO ()
 send stats report =
-  liftIO $
-    handleIO (const (return ())) $
-      void $
-        Net.send
-          stats.socket
-          (formatReport report <> bool "" "\n" stats.params.newline)
+  handle ignore $
+    void $
+      Net.send
+        stats.socket
+        (formatReport report <> bool "" "\n" stats.params.newline)
+  where
+    ignore :: IOException -> IO ()
+    ignore _ = return ()
 
 -- | Resolve a host and port and create a UDP socket connected to it. Calls
 -- 'error' if the host cannot be resolved.
-connectStatsD :: (MonadIO m) => String -> Int -> m Socket
-connectStatsD host port = liftIO $ do
+connectStatsD :: String -> Int -> IO Socket
+connectStatsD host port = do
   as <-
     Net.getAddrInfo
       Nothing

@@ -63,6 +63,13 @@
 --   individual samples sent. The aggregated statistics always count every
 --   reading.
 --
+-- * __Plain 'IO'.__ Every action is an ordinary 'IO' action. Versions before
+--   0.6.0 accepted any monad that can run 'IO', at the price of a class
+--   constraint on every signature and one more dependency. A concrete type is
+--   easier to read, and lifting is easy to do where it is needed: code in
+--   another monad calls these functions with @liftIO@, and runs its own monad
+--   inside the function it gives to 'withStats'.
+--
 -- = Example
 --
 -- @
@@ -104,23 +111,28 @@ module System.Metrics.StatsD
   ( -- * Configuration
     StatConfig (..),
     defStatConfig,
+
     -- * Running
     Stats,
     withStats,
+
     -- * Counters
     StatCounter,
     newStatCounter,
     incrementCounter,
+
     -- * Gauges
     StatGauge,
     newStatGauge,
     setGauge,
     incrementGauge,
     decrementGauge,
+
     -- * Timings
     StatTiming,
     newStatTiming,
     addTiming,
+
     -- * Sets
     StatSet,
     newStatSet,
@@ -128,6 +140,8 @@ module System.Metrics.StatsD
   )
 where
 
+import Control.Concurrent.Async (link, withAsync)
+import Control.Exception (throwIO)
 import Control.Monad (when)
 import Data.ByteString.Char8 qualified as C
 import Data.HashSet qualified as HashSet
@@ -147,8 +161,6 @@ import System.Metrics.StatsD.Internal
     processSample,
     statsLoop,
   )
-import UnliftIO (MonadIO, MonadUnliftIO, throwIO)
-import UnliftIO.Async (link, withAsync)
 
 -- | Name of a metric. Only ASCII letters, digits, @.@, @_@ and @-@ are allowed.
 type Key = String
@@ -194,8 +206,7 @@ defStatConfig =
 -- Sampling is per metric because traffic is: a counter incremented on every
 -- request needs a low rate, while one incremented on every error can afford to
 -- send everything.
-newStatCounter ::
-  (MonadIO m) => Stats -> Key -> Int -> m StatCounter
+newStatCounter :: Stats -> Key -> Int -> IO StatCounter
 newStatCounter stats key sampling = do
   when (sampling < 0) $
     throwIO $
@@ -207,8 +218,7 @@ newStatCounter stats key sampling = do
 --
 -- Throws an 'IOError' if the key is invalid or a metric with the same key
 -- already exists.
-newStatGauge ::
-  (MonadIO m) => Stats -> Key -> Int -> m StatGauge
+newStatGauge :: Stats -> Key -> Int -> IO StatGauge
 newStatGauge stats key ini = do
   newMetric stats (C.pack key) (GaugeData ini)
   return $ StatGauge stats (C.pack key)
@@ -218,7 +228,7 @@ newStatGauge stats key ini = do
 --
 -- Throws an 'IOError' if the sampling rate is negative, if the key is invalid,
 -- or if a metric with the same key already exists.
-newStatTiming :: (MonadIO m) => Stats -> Key -> Int -> m StatTiming
+newStatTiming :: Stats -> Key -> Int -> IO StatTiming
 newStatTiming stats key sampling = do
   when (sampling < 0) $
     throwIO $
@@ -231,14 +241,14 @@ newStatTiming stats key sampling = do
 --
 -- Throws an 'IOError' if the key is invalid or a metric with the same key
 -- already exists.
-newStatSet :: (MonadIO m) => Stats -> Key -> m StatSet
+newStatSet :: Stats -> Key -> IO StatSet
 newStatSet stats key = do
   newMetric stats (C.pack key) (SetData HashSet.empty)
   return $ StatSet stats (C.pack key)
 
 -- | Add a number to a counter. The aggregated count is reset to zero after each
 -- flush.
-incrementCounter :: (MonadIO m) => StatCounter -> Int -> m ()
+incrementCounter :: StatCounter -> Int -> IO ()
 incrementCounter StatCounter {..} =
   processSample stats sampling key . Counter
 
@@ -247,29 +257,29 @@ incrementCounter StatCounter {..} =
 -- Note that in the StatsD protocol a negative value is interpreted as a
 -- decrement, so StatsD servers receiving samples will not set the gauge to a
 -- negative value.
-setGauge :: (MonadIO m) => StatGauge -> Int -> m ()
+setGauge :: StatGauge -> Int -> IO ()
 setGauge StatGauge {..} i =
   processSample stats 1 key (Gauge i False)
 
 -- | Add a number to a gauge, which may be negative. The aggregated value never
 -- goes below zero and saturates at 'maxBound'.
-incrementGauge :: (MonadIO m) => StatGauge -> Int -> m ()
+incrementGauge :: StatGauge -> Int -> IO ()
 incrementGauge StatGauge {..} i =
   processSample stats 1 key (Gauge i True)
 
 -- | Subtract a number from a gauge. The aggregated value never goes below zero.
-decrementGauge :: (MonadIO m) => StatGauge -> Int -> m ()
+decrementGauge :: StatGauge -> Int -> IO ()
 decrementGauge x i = incrementGauge x (negate i)
 
 -- | Record a timing, normally a duration in milliseconds. The timings collected
 -- during a flush interval are summarised and then discarded.
-addTiming :: (MonadIO m) => StatTiming -> Int -> m ()
+addTiming :: StatTiming -> Int -> IO ()
 addTiming StatTiming {..} =
   processSample stats sampling key . Timing
 
 -- | Record that an element was seen in a set. Elements should follow the same
 -- character rules as keys, or StatsD servers may reject the sample.
-newSetElement :: (MonadIO m) => StatSet -> String -> m ()
+newSetElement :: StatSet -> String -> IO ()
 newSetElement StatSet {..} =
   processSample stats 1 key . Set . C.pack
 
@@ -277,7 +287,9 @@ newSetElement StatSet {..} =
 --
 -- If 'reportStats' is on, a background thread is started that flushes
 -- aggregated statistics every 'flushInterval' milliseconds. It is stopped when
--- the function returns.
+-- the function returns, and it is linked to the calling thread: should it ever
+-- fail, the exception is re-thrown there instead of the statistics silently
+-- going quiet.
 --
 -- Calls 'error' if the configuration is invalid: if a prefix or the namespace is
 -- not a valid key, if 'flushInterval' is not positive, or if a percentile is not
@@ -287,7 +299,7 @@ newSetElement StatSet {..} =
 -- A scope rather than a global client keeps the background flusher's lifetime
 -- explicit, and makes it possible to run several independent clients in one
 -- program, for example in tests.
-withStats :: (MonadUnliftIO m) => StatConfig -> (Stats -> m a) -> m a
+withStats :: StatConfig -> (Stats -> IO a) -> IO a
 withStats cfg go = do
   metrics <- newMetrics
   socket <- connectStatsD cfg.statsdServer cfg.statsdPort

@@ -5,6 +5,15 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# OPTIONS_GHC -Wno-orphans #-}
 
+import Control.Concurrent.Async (link, withAsync)
+import Control.Concurrent.STM
+  ( atomically,
+    newTQueueIO,
+    newTVarIO,
+    readTQueue,
+    writeTQueue,
+  )
+import Control.Exception (bracket)
 import Control.Monad
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as C
@@ -17,21 +26,10 @@ import Network.Socket
 import Network.Socket.ByteString
 import System.Metrics.StatsD
 import System.Metrics.StatsD.Internal
+import System.Timeout (timeout)
 import Test.Hspec
 import Test.Hspec.QuickCheck
 import Test.QuickCheck
-import UnliftIO
-  ( MonadIO (liftIO),
-    MonadUnliftIO,
-    atomically,
-    bracket,
-    link,
-    newTQueueIO,
-    newTVarIO,
-    readTQueue,
-    withAsync,
-    writeTQueue,
-  )
 
 main :: IO ()
 main = hspec $ do
@@ -86,12 +84,34 @@ main = hspec $ do
         let ts = makeTimingStats ps
         V.last (trimPercentile 95 ts).cumsquares `shouldBe` sumsq (percent 95 ps)
         V.last (trimPercentile 75 ts).cumsquares `shouldBe` sumsq (percent 75 ps)
+  describe "client" $ do
+    it "sends samples and statistics over UDP" $ do
+      withUdpServer $ \(port, receive) -> do
+        let cfg = testConfig {statsdServer = "127.0.0.1", statsdPort = port}
+            sent = Report "comets" (Counter 7) 1.0
+            flushed = Report "stats.counters.comets.count" (Counter 7) 1.0
+            -- A flush may come before the increment and report a count of
+            -- zero, so wait for the reports wanted instead of the first ones.
+            wait [] = return ()
+            wait rs = receive >>= \r -> wait (filter ((/= r) . Just) rs)
+        withStats cfg $ \stats -> do
+          c <- newStatCounter stats "comets" 1
+          incrementCounter c 7
+          timeout (5 * 1000 * 1000) (wait [sent, flushed])
+            `shouldReturn` Just ()
   around (withMockStats testConfig) $ do
     describe "counter" $ do
       it "creates two counters" $ \(stats, _) -> do
         _ <- newStatCounter stats "planets" 1
         _ <- newStatCounter stats "moons" 1
         return () :: Expectation
+      it "refuses an invalid key" $ \(stats, _) ->
+        newStatCounter stats "dwarf planets" 1 `shouldThrow` anyIOException
+      it "refuses a key that is taken" $ \(stats, _) -> do
+        _ <- newStatCounter stats "planets" 1
+        newStatGauge stats "planets" 0 `shouldThrow` anyIOException
+      it "refuses a negative sampling rate" $ \(stats, _) ->
+        newStatCounter stats "planets" (-1) `shouldThrow` anyIOException
       it "reports on two counters" $ \(stats, report) -> do
         planets <- newStatCounter stats "planets" 1
         moons <- newStatCounter stats "moons" 1
@@ -110,8 +130,8 @@ main = hspec $ do
         rs <- replicateM 5 report
         let rs' =
               [ Report "moons" (Counter x) 0.25
-                | (i, x) <- zip [(1 :: Int) ..] counts,
-                  i `mod` 4 == 0
+              | (i, x) <- zip [(1 :: Int) ..] counts,
+                i `mod` 4 == 0
               ]
         rs `shouldMatchList` rs'
         r <- report
@@ -160,8 +180,8 @@ main = hspec $ do
         rs <- replicateM 10 report
         let rs' =
               [ Report "cats" (Timing x) 0.01
-                | (i, x) <- zip [(1 :: Int) ..] timings,
-                  i `mod` 100 == 0
+              | (i, x) <- zip [(1 :: Int) ..] timings,
+                i `mod` 100 == 0
               ]
         rs `shouldMatchList` rs'
       it "reports stats" $ \(stats, report) -> do
@@ -277,11 +297,7 @@ main = hspec $ do
         rs <- replicateM (length set + length rs') report
         rs `shouldEndWith` rs'
 
-withMockStats ::
-  (MonadUnliftIO m) =>
-  StatConfig ->
-  ((Stats, m Report) -> m a) ->
-  m a
+withMockStats :: StatConfig -> ((Stats, IO Report) -> IO a) -> IO a
 withMockStats cfg go =
   withMockSockets $ \(s1, s2) -> do
     q <- newTQueueIO
@@ -294,15 +310,24 @@ withMockStats cfg go =
         go (s, atomically (readTQueue q))
   where
     fwd s2 q = forever $ do
-      bs <- liftIO $ C.lines <$> recv s2 (2 ^ (20 :: Int))
+      bs <- C.lines <$> recv s2 (2 ^ (20 :: Int))
       let rs = map (fromJust . parseReport) bs
       mapM_ (atomically . writeTQueue q) rs
 
-withMockSockets :: (MonadUnliftIO m) => ((Socket, Socket) -> m a) -> m a
+withMockSockets :: ((Socket, Socket) -> IO a) -> IO a
 withMockSockets =
   bracket
-    (liftIO (socketPair AF_UNIX Stream 0))
-    (\(s1, s2) -> liftIO (close s1 >> close s2))
+    (socketPair AF_UNIX Stream 0)
+    (\(s1, s2) -> close s1 >> close s2)
+
+-- | Listen for UDP on a free local port. Passes the port and an action that
+-- waits for a packet and parses it as a report.
+withUdpServer :: ((Int, IO (Maybe Report)) -> IO a) -> IO a
+withUdpServer go =
+  bracket (socket AF_INET Datagram defaultProtocol) close $ \sock -> do
+    bind sock (SockAddrInet 0 (tupleToHostAddress (127, 0, 0, 1)))
+    port <- socketPort sock
+    go (fromIntegral port, parseReport <$> recv sock 4096)
 
 testConfig :: StatConfig
 testConfig = defStatConfig {flushInterval = 50}

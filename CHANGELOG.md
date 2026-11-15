@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to the
 [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
+## 0.6.0 - 2026-11-15
+
+- Every function runs in plain `IO` instead of any `MonadIO` or
+  `MonadUnliftIO` monad. This breaks backwards compatibility. Names and
+  argument orders are the same.
+- Remove the dependency on `unliftio`. The library now depends on `async` and
+  `stm` directly.
+- Test `withStats` over UDP, and the errors for bad keys and sampling rates.
+
+### Migrating
+
+- Code that already runs in `IO` needs no change.
+- Code in another monad has to lift each call: `liftIO (incrementCounter c 1)`.
+- `withStats` takes a function in `IO`. To use it from a monad transformer
+  stack, run the stack inside that function. With `ReaderT env IO`, for
+  example:
+
+  ```haskell
+  env <- ask
+  liftIO $ withStats cfg $ \stats -> runReaderT (app stats) env
+  ```
+
+- Behaviour is unchanged: the same errors are thrown as `IOError`, network
+  errors are ignored when sending, and the flushing thread is linked to the
+  caller of `withStats`.
+
 ## 0.5.0.2 - 2026-11-07
 
 - Lots of documentation.

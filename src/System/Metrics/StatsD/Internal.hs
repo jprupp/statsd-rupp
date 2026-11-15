@@ -90,7 +90,7 @@ import Control.Concurrent.STM
     readTVar,
     stateTVar,
   )
-import Control.Exception (IOException, handle, throwIO)
+import Control.Exception (IOException, bracketOnError, handle, throwIO)
 import Control.Monad (MonadPlus (..), forM_, forever, guard, unless, void, when)
 import Data.Bool (bool)
 import Data.ByteString (ByteString)
@@ -638,7 +638,8 @@ send stats report =
     ignore _ = return ()
 
 -- | Resolve a host and port and create a UDP socket connected to it. Calls
--- 'error' if the host cannot be resolved.
+-- 'error' if the host cannot be resolved. The caller closes the socket; if
+-- connecting it fails, it is closed here.
 connectStatsD :: String -> Int -> IO Socket
 connectStatsD host port = do
   as <-
@@ -649,9 +650,9 @@ connectStatsD host port = do
   a <- case as of
     a : _ -> return a
     [] -> error $ "Cannot resolve: " <> host <> ":" <> show port
-  sock <- Net.socket (Net.addrFamily a) Net.Datagram Net.defaultProtocol
-  Net.connect sock (Net.addrAddress a)
-  return sock
+  bracketOnError (Net.socket (Net.addrFamily a) Net.Datagram Net.defaultProtocol) Net.close $ \sock -> do
+    Net.connect sock (Net.addrAddress a)
+    return sock
 
 -- | Parse a line in the StatsD protocol. The inverse of 'formatReport'.
 parseReport :: (MonadPlus m) => ByteString -> m Report

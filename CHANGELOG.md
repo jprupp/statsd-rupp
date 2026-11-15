@@ -13,6 +13,9 @@ and this project adheres to the
   argument orders are the same.
 - Remove the dependency on `unliftio`. The library now depends on `async` and
   `stm` directly.
+- `withStats` closes its UDP socket when it returns. It was left open, so a
+  program that opened clients again and again lost a file descriptor each
+  time. A handle that outlives the scope still counts and sends nothing.
 - Test `withStats` over UDP, and the errors for bad keys and sampling rates.
 
 ### Migrating

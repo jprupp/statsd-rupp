@@ -141,10 +141,11 @@ module System.Metrics.StatsD
 where
 
 import Control.Concurrent.Async (link, withAsync)
-import Control.Exception (throwIO)
+import Control.Exception (bracket, throwIO)
 import Control.Monad (when)
 import Data.ByteString.Char8 qualified as C
 import Data.HashSet qualified as HashSet
+import Network.Socket qualified as Net
 import System.Metrics.StatsD.Internal
   ( MetricData (..),
     StatConfig (..),
@@ -299,11 +300,18 @@ newSetElement StatSet {..} =
 -- A scope rather than a global client keeps the background flusher's lifetime
 -- explicit, and makes it possible to run several independent clients in one
 -- program, for example in tests.
+--
+-- The UDP socket is closed when the function returns, however it returns,
+-- after the background thread has stopped. Before 0.6.0 it was left open: a
+-- program that opened clients again and again, as a test suite does, lost a
+-- file descriptor each time. A 'Stats' handle, or a metric made from it, that
+-- outlives the scope still counts what it is given and sends nothing: sending
+-- on the closed socket fails, and failures to send are ignored.
 withStats :: StatConfig -> (Stats -> IO a) -> IO a
 withStats cfg go = do
   metrics <- newMetrics
-  socket <- connectStatsD cfg.statsdServer cfg.statsdPort
-  let stats = newStats cfg metrics socket
-  if cfg.reportStats
-    then withAsync (statsLoop stats) (\a -> link a >> go stats)
-    else go stats
+  bracket (connectStatsD cfg.statsdServer cfg.statsdPort) Net.close $ \socket -> do
+    let stats = newStats cfg metrics socket
+    if cfg.reportStats
+      then withAsync (statsLoop stats) (\a -> link a >> go stats)
+      else go stats

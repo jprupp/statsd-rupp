@@ -11,7 +11,9 @@ import Control.Concurrent.STM
     newTQueueIO,
     newTVarIO,
     readTQueue,
+    readTVarIO,
     writeTQueue,
+    writeTVar,
   )
 import Control.Exception (bracket)
 import Control.Monad
@@ -99,6 +101,25 @@ main = hspec $ do
           incrementCounter c 7
           timeout (5 * 1000 * 1000) (wait [sent, flushed])
             `shouldReturn` Just ()
+    it "closes its socket when it is done, and sends nothing after" $ do
+      withUdpServer $ \(port, _) -> do
+        let cfg = testConfig {statsdServer = "127.0.0.1", statsdPort = port}
+        (stats, c) <- withStats cfg $ \stats -> do
+          c <- newStatCounter stats "comets" 1
+          -- open while the function runs
+          void (getPeerName stats.socket)
+          return (stats, c)
+        getPeerName stats.socket `shouldThrow` anyIOException
+        -- a metric that outlives the scope is harmless
+        incrementCounter c 1 `shouldReturn` ()
+    it "closes its socket when the function fails" $ do
+      withUdpServer $ \(port, _) -> do
+        let cfg = testConfig {statsdServer = "127.0.0.1", statsdPort = port}
+        kept <- newTVarIO Nothing
+        withStats cfg (\stats -> atomically (writeTVar kept (Just stats)) >> ioError (userError "stop"))
+          `shouldThrow` anyIOException
+        Just stats <- readTVarIO kept
+        getPeerName stats.socket `shouldThrow` anyIOException
   around (withMockStats testConfig) $ do
     describe "counter" $ do
       it "creates two counters" $ \(stats, _) -> do

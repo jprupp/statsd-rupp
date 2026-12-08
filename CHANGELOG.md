@@ -13,6 +13,10 @@ and this project adheres to the
   [jprupp/tools](https://github.com/jprupp/tools), with the check of
   `stack.yaml` for local paths (`check-stack-paths`) and the cache of the
   Nix build kept per release of nixpkgs.
+- A property of the tests runs 10 cases, set once in `main`, and the
+  edges that random cases met by chance only are examples: the line of
+  each kind of value as StatsD writes it, the lines the parser refuses, no
+  timing, one timing, and the median of an even and an odd number.
 
 ## 0.6.0 - 2026-11-15
 

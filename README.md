@@ -413,7 +413,10 @@ stack haddock --no-haddock-deps    # build the API documentation
 The tests are in `test/Spec.hs` and use [hspec](https://hspec.github.io/) and
 QuickCheck. They check the line format against its parser, the statistics
 against simple reference implementations, and what each metric type sends,
-through a local socket pair.
+through a local socket pair. A property runs 10 cases, set in `main`; the
+edges are examples of their own: the line of each kind of value, the lines
+the parser refuses, no timing, one, and lists of either length for the
+median. `stack test --test-arguments=--qc-max-success=1000` searches longer.
 
 ### Contributing
 

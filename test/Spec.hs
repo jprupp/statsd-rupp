@@ -31,13 +31,34 @@ import System.Metrics.StatsD.Internal
 import System.Timeout (timeout)
 import Test.Hspec
 import Test.Hspec.QuickCheck
+import Test.Hspec.Runner (configQuickCheckMaxSuccess, defaultConfig, hspecWith)
 import Test.QuickCheck
 
+-- | The suite. A property runs 10 cases, not the 100 of QuickCheck, unless
+-- the command line says otherwise (@--qc-max-success@): the edges that more
+-- cases would meet by chance (each kind of value, a rate of one, a sign, an
+-- empty list or one of one timing) are examples of their own.
 main :: IO ()
-main = hspec $ do
+main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
   describe "parser" $ do
     prop "formats and parses a report" $ \r ->
       (parseReport . formatReport) r `shouldBe` Just r
+    it "writes each kind of value as StatsD does, and reads it back" $
+      forM_
+        [ (Report "a" (Counter 7) 1.0, "a:7|c"),
+          (Report "a" (Counter 0) 0.25, "a:0|c|@0.25"),
+          (Report "b" (Gauge 5 False) 1.0, "b:5|g"),
+          (Report "b" (Gauge 0 True) 1.0, "b:+0|g"),
+          (Report "b" (Gauge (-3) True) 1.0, "b:-3|g"),
+          (Report "t" (Timing 12) 0.5, "t:12|ms|@0.5"),
+          (Report "s" (Set "x.y") 1.0, "s:x.y|s")
+        ]
+        $ \(r, line) -> do
+          formatReport r `shouldBe` line
+          parseReport line `shouldBe` Just r
+    it "refuses a rate of one or none, a bad key, and an unknown type" $
+      forM_ ["a:7|c|@1.0", "a:7|c|@0", "a:7|c|0.5", "a b:7|c", "a:7|x", "a:-7|c", "a:7", "a:7|c|@0.5|z"] $ \line ->
+        (line, parseReport line :: Maybe Report) `shouldBe` (line, Nothing)
   describe "statistics" $ do
     prop "calculates timing lengths" $ \ps -> do
       let ts = makeTimingStats ps
@@ -86,6 +107,17 @@ main = hspec $ do
         let ts = makeTimingStats ps
         V.last (trimPercentile 95 ts).cumsquares `shouldBe` sumsq (percent 95 ps)
         V.last (trimPercentile 75 ts).cumsquares `shouldBe` sumsq (percent 75 ps)
+    it "takes no timing, one, and both sides of the median" $ do
+      let stats = makeTimingStats
+      median (stats []) `shouldBe` 0
+      length (stats []).timings `shouldBe` 0
+      (median (stats [7]), mean (stats [7]), stdev (stats [7])) `shouldBe` (7, 7, 0)
+      median (stats [9, 3]) `shouldBe` 6
+      median (stats [9, 1, 3]) `shouldBe` 3
+      -- a percentile of too few timings leaves none, or the lowest
+      length (trimPercentile 95 (stats [7])).timings `shouldBe` 0
+      (trimPercentile 75 (stats [9, 3])).timings `shouldBe` V.fromList [3]
+      V.last (trimPercentile 95 (stats [4, 2, 2])).cumsquares `shouldBe` 8
   describe "client" $ do
     it "sends samples and statistics over UDP" $ do
       withUdpServer $ \(port, receive) -> do

@@ -60,13 +60,6 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
       forM_ ["a:7|c|@1.0", "a:7|c|@0", "a:7|c|0.5", "a b:7|c", "a:7|x", "a:-7|c", "a:7", "a:7|c|@0.5|z"] $ \line ->
         (line, parseReport line :: Maybe Report) `shouldBe` (line, Nothing)
   describe "statistics" $ do
-    prop "calculates timing lengths" $ \ps -> do
-      let ts = makeTimingStats ps
-      length ts.timings `shouldBe` length ps
-    prop "calculates p75 and p95 timing lengths" $ \ps -> do
-      let ts = makeTimingStats ps
-      length (trimPercentile 95 ts).timings `shouldBe` length (percent 95 ps)
-      length (trimPercentile 75 ts).timings `shouldBe` length (percent 75 ps)
     prop "computes median" $ \ps ->
       not (null ps) ==> do
         let ts = makeTimingStats ps
@@ -154,10 +147,6 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
         getPeerName stats.socket `shouldThrow` anyIOException
   around (withMockStats testConfig) $ do
     describe "counter" $ do
-      it "creates two counters" $ \(stats, _) -> do
-        _ <- newStatCounter stats "planets" 1
-        _ <- newStatCounter stats "moons" 1
-        return () :: Expectation
       it "refuses an invalid key" $ \(stats, _) ->
         newStatCounter stats "dwarf planets" 1 `shouldThrow` anyIOException
       it "refuses a key that is taken" $ \(stats, _) -> do
@@ -214,28 +203,6 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
         forM_ timings (addTiming t)
         rs <- replicateM (length timings) report
         let rs' = map (\n -> Report "trips" (Timing n) 1.0) timings
-        rs `shouldMatchList` rs'
-      it "reports empty stats" $ \(stats, report) -> do
-        _ <- newStatTiming stats "holes" 1
-        replicateM_ 2 $ do
-          let rs' =
-                [ Report "stats.timers.holes.count" (Counter 0) 1.0,
-                  Report "stats.timers.holes.count_ps" (Counter 0) 1.0,
-                  Report "stats.timers.holes.count_90" (Counter 0) 1.0,
-                  Report "stats.timers.holes.count_95" (Counter 0) 1.0
-                ]
-          rs <- replicateM (length rs') report
-          rs `shouldMatchList` rs'
-      it "filters reported samples" $ \(stats, report) -> do
-        let timings = [1001 .. 2000]
-        t <- newStatTiming stats "cats" 100
-        forM_ timings (addTiming t)
-        rs <- replicateM 10 report
-        let rs' =
-              [ Report "cats" (Timing x) 0.01
-              | (i, x) <- zip [(1 :: Int) ..] timings,
-                i `mod` 100 == 0
-              ]
         rs `shouldMatchList` rs'
       it "reports stats" $ \(stats, report) -> do
         let timings = [5 .. 1500]

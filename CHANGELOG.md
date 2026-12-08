@@ -17,6 +17,11 @@ and this project adheres to the
   edges that random cases met by chance only are examples: the line of
   each kind of value as StatsD writes it, the lines the parser refuses, no
   timing, one timing, and the median of an even and an odd number.
+- Five tests that repeated others go: the lengths of timing statistics,
+  which the counts of the examples state; two counters created, which the
+  report of two counters creates; the sampling of timings, which runs the
+  sampling of counters; the statistics of an empty timing, which the
+  report of timings reads after its flush.
 
 ## 0.6.0 - 2026-11-15
 

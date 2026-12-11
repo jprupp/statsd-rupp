@@ -8,7 +8,16 @@ and this project adheres to the
 
 ## Unreleased
 
+### Added
+
+- `flake.nix`, for the tests and the documentation with Nix: the outputs
+  `dev-tests`, `release-tests` and `docs` that `haskell-dev --nix` builds.
+  The test suite is now named `spec`, the name `haskell-dev test` runs.
+
 ### Changed
+- `Key` is exported from `System.Metrics.StatsD`, so the pages of the
+  functions that take one link to it; comments no longer link ambiguous
+  names.
 - CI runs through the workflow that the Haskell packages of jprupp share in
   [jprupp/tools](https://github.com/jprupp/tools), with the check of
   `stack.yaml` for local paths (`check-stack-paths`) and the cache of the

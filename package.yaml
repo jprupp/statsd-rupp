@@ -42,7 +42,7 @@ library:
   source-dirs: src
 
 tests:
-  statsd-rupp-test:
+  spec:
     main:                Spec.hs
     source-dirs:         test
     ghc-options:

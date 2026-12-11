@@ -56,7 +56,7 @@
 --   missing graph weeks later.
 --
 -- * __Register first, then update cheaply.__ Each metric is created once and
---   returns a handle. Updating it is an 'STM' update of a map and, when samples
+--   returns a handle. Updating it is an @STM@ update of a map and, when samples
 --   are on, one UDP packet, so it is cheap enough for hot paths.
 --
 -- * __Sampling saves traffic, not accuracy.__ Sampling only thins out the
@@ -115,6 +115,9 @@ module System.Metrics.StatsD
     -- * Running
     Stats,
     withStats,
+
+    -- * Metric names
+    Key,
 
     -- * Counters
     StatCounter,

@@ -16,11 +16,11 @@
 -- Implementation details of "System.Metrics.StatsD". This module is exposed for
 -- testing and for advanced use. Its API may change between minor versions.
 --
--- Metrics are kept in a 'HashMap' from key to 'Store' inside a 'TVar'. Every
+-- Metrics are kept in a 'HashMap' from key to t'Store' inside a 'TVar'. Every
 -- reading updates the aggregated 'MetricData' of its metric and increments a
 -- per-metric counter, which is used to decide which samples to send when
 -- sampling. A background loop ('statsLoop') periodically turns the aggregated
--- data into 'Report's, sends them, and resets the data ('flush').
+-- data into t'Report's, sends them, and resets the data (@flush@).
 --
 -- Keeping every metric in one 'TVar' means a reading is a single short
 -- transaction, and a flush can take a consistent picture of all metrics at once
@@ -119,11 +119,11 @@ data Stats = Stats
     metrics :: !(TVar Metrics),
     -- | UDP socket connected to the StatsD server
     socket :: !Socket,
-    -- | settings derived from the 'StatConfig'
+    -- | settings derived from the t'StatConfig'
     params :: !StatParams
   }
 
--- | Settings derived from a 'StatConfig' by 'newParams', with the prefixes
+-- | Settings derived from a t'StatConfig' by 'newParams', with the prefixes
 -- already joined and encoded.
 data StatParams = StatParams
   { -- | namespace followed by a dot, or empty; prepended to samples

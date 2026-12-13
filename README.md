@@ -279,8 +279,7 @@ and `-`. Registering a key twice, or an invalid key, throws an `IOError`.
 
 Counters and timings take a sampling rate `n`. With samples turned on, one
 reading in every `n` is sent, tagged with the rate `1/n` (`|@0.100000` for
-`n = 10`) so that the server
-can scale it back up. Use `1` to send every reading and `0` to send none.
+`n = 10`) so that the server can scale it back up. Use `1` to send every reading and `0` to send none.
 Aggregated statistics always include every reading.
 
 ### Flushing

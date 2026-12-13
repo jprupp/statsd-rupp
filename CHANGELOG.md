@@ -16,6 +16,9 @@ and this project adheres to the
   The test suite is now named `spec`, the name `haskell-dev test` runs.
 
 ### Changed
+- The boilerplate `Setup.hs` is gone (the build type is Simple), and so are the
+  unneeded language pragmas of `System.Metrics.StatsD` and of the tests, and
+  the template comments of `package.yaml`.
 - The Haddock no longer tells the history of versions before 0.6.0.
 - The package asks for `base >= 4.16` (GHC 9.2), which `OverloadedRecordDot`
   needs, not `base >= 4.7`.

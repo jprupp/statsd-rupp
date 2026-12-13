@@ -383,7 +383,7 @@ newParams cfg
     sets = C.pack cfg.prefixSet
     valid =
       all validateKey [pfx_stats, gauges, counters, timers, sets]
-        && bool (validateKey namespace) True (C.null namespace)
+        && (C.null namespace || validateKey namespace)
         && cfg.flushInterval > 0
         && all (\pc -> pc > 0 && 100 > pc) cfg.timingPercentiles
     pfx_namespace =

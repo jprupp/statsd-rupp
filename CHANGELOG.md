@@ -30,9 +30,9 @@ and this project adheres to the
 - CI runs through the workflow shared by jprupp's Haskell packages in
   [jprupp/tools](https://github.com/jprupp/tools), with the check of
   `stack.yaml` for local paths (`check-stack-paths`).
-- A property of the tests runs 10 cases, set once in `main`; the edges that
-  random cases met by chance only are examples. Five tests that repeated
-  others go.
+- A property of the tests runs 10 cases, set once in `main`; edge cases that
+  random inputs reached only by chance are now fixed examples. Five tests that
+  repeated others are gone.
 
 ## 0.6.0 - 2026-11-15
 

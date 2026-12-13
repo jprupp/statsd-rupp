@@ -35,7 +35,7 @@ library
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wmissing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
   build-depends:
       async >=2.2.4 && <3
-    , base >=4.7 && <5
+    , base >=4.16 && <5
     , bytestring >=0.11.5.1 && <2
     , network >=3.1.4.0 && <4
     , stm >=2.5.1.0 && <3
@@ -54,7 +54,7 @@ test-suite spec
   build-depends:
       QuickCheck
     , async >=2.2.4 && <3
-    , base >=4.7 && <5
+    , base >=4.16 && <5
     , bytestring >=0.11.5.1 && <2
     , hspec
     , network >=3.1.4.0 && <4

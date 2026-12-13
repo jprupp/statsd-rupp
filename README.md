@@ -34,6 +34,7 @@ never breaks your program.
 - [Configuration](#configuration)
 - [Metric names](#metric-names)
 - [Module overview](#module-overview)
+- [Building and testing](#building-and-testing)
 - [Development](#development)
 - [Related projects](#related-projects)
 - [License](#license)
@@ -421,13 +422,10 @@ nix develop -c cabal haddock   # the Haddock pages
 ```sh
 git clone https://github.com/jprupp/statsd-rupp.git
 cd statsd-rupp
-
-stack build                        # build the library
-stack test                         # run the tests
-stack haddock --no-haddock-deps    # build the API documentation
 ```
 
-`cabal build` and `cabal test` work too.
+[Building and testing](#building-and-testing) says how to build the library,
+run the tests and build the API documentation.
 
 `package.yaml` is the source of the package description. Change it rather than
 `statsd-rupp.cabal`, which [hpack](https://github.com/sol/hpack) generates.

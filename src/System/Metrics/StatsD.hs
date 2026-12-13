@@ -63,12 +63,11 @@
 --   individual samples sent. The aggregated statistics always count every
 --   reading.
 --
--- * __Plain 'IO'.__ Every action is an ordinary 'IO' action. Versions before
---   0.6.0 accepted any monad that can run 'IO', at the price of a class
---   constraint on every signature and one more dependency. A concrete type is
---   easier to read, and lifting is easy to do where it is needed: code in
---   another monad calls these functions with @liftIO@, and runs its own monad
---   inside the function it gives to 'withStats'.
+-- * __Plain 'IO'.__ Every action is an ordinary 'IO' action. A concrete type is
+--   easier to read than a class constraint on every signature, and lifting is
+--   easy to do where it is needed: code in another monad calls these functions
+--   with @liftIO@, and runs its own monad inside the function it gives to
+--   'withStats'.
 --
 -- = Example
 --
@@ -305,11 +304,11 @@ newSetElement StatSet {..} =
 -- program, for example in tests.
 --
 -- The UDP socket is closed when the function returns, however it returns,
--- after the background thread has stopped. Before 0.6.0 it was left open: a
--- program that opened clients again and again, as a test suite does, lost a
--- file descriptor each time. A 'Stats' handle, or a metric made from it, that
--- outlives the scope still counts what it is given and sends nothing: sending
--- on the closed socket fails, and failures to send are ignored.
+-- after the background thread has stopped, so a program can open clients again
+-- and again, as a test suite does, without leaking file descriptors. A 'Stats'
+-- handle, or a metric made from it, that outlives the scope still counts what
+-- it is given and sends nothing: sending on the closed socket fails, and
+-- failures to send are ignored.
 withStats :: StatConfig -> (Stats -> IO a) -> IO a
 withStats cfg go = do
   metrics <- newMetrics

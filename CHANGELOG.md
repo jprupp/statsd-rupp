@@ -16,6 +16,9 @@ and this project adheres to the
   The test suite is now named `spec`, the name `haskell-dev test` runs.
 
 ### Changed
+- The Haddock no longer tells the history of versions before 0.6.0.
+- The package asks for `base >= 4.16` (GHC 9.2), which `OverloadedRecordDot`
+  needs, not `base >= 4.7`.
 - `Key` is exported from `System.Metrics.StatsD`, so the pages of the
   functions that take one link to it; comments no longer link ambiguous
   names.

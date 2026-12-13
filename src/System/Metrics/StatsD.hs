@@ -214,10 +214,11 @@ newStatCounter stats key sampling = do
 
 -- | Register a new gauge with an initial value.
 --
--- Throws an 'IOError' if the key is invalid or a metric with the same key
--- already exists.
+-- Throws an 'IOError' if the key is invalid, the initial value is negative
+-- or a metric with the same key already exists.
 newStatGauge :: Stats -> Key -> Int -> IO StatGauge
 newStatGauge stats key ini = do
+  when (ini < 0) $ throwIO $ userError "Gauge initial value is negative"
   newMetric stats (C.pack key) (GaugeData ini)
   return $ StatGauge stats (C.pack key)
 

@@ -151,6 +151,8 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
       it "refuses a key that is taken" $ \(stats, _) -> do
         _ <- newStatCounter stats "planets" 1
         newStatGauge stats "planets" 0 `shouldThrow` anyIOException
+      it "refuses a negative initial gauge value" $ \(stats, _) ->
+        newStatGauge stats "planets" (-1) `shouldThrow` anyIOException
       it "refuses a negative sampling rate" $ \(stats, _) ->
         newStatCounter stats "planets" (-1) `shouldThrow` anyIOException
       it "reports on two counters" $ \(stats, report) -> do

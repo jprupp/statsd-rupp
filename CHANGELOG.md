@@ -19,6 +19,8 @@ and this project adheres to the
 
 ### Changed
 
+- `newStatGauge` throws an `IOError` for a negative initial value (a gauge
+  never goes below zero; before, the first increment overflowed).
 - The test suite is named `spec`, the name `haskell-dev test` runs.
 - `Setup.hs` is gone (the build type is Simple), and so are the unneeded
   language pragmas and the template comments of `package.yaml`.

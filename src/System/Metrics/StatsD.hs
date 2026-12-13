@@ -8,8 +8,6 @@
 -- Copyright   : (c) 2023 JP Rupp
 -- License     : BSD3
 -- Maintainer  : jprupp@protonmail.ch
--- Stability   : experimental
--- Portability : POSIX
 --
 -- A <https://github.com/statsd/statsd StatsD> client.
 --

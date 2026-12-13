@@ -15,6 +15,9 @@ and this project adheres to the
   which `haskell-dev --nix` runs Cabal without Hackage.
   The test suite is now named `spec`, the name `haskell-dev test` runs.
 
+### Removed
+- `catKey` of `System.Metrics.StatsD.Internal`, which nothing used.
+
 ### Changed
 - The boilerplate `Setup.hs` is gone (the build type is Simple), and so are the
   unneeded language pragmas of `System.Metrics.StatsD` and of the tests, and
@@ -27,8 +30,7 @@ and this project adheres to the
   names.
 - CI runs through the workflow that the Haskell packages of jprupp share in
   [jprupp/tools](https://github.com/jprupp/tools), with the check of
-  `stack.yaml` for local paths (`check-stack-paths`) and the cache of the
-  Nix build kept per release of nixpkgs.
+  `stack.yaml` for local paths (`check-stack-paths`).
 - A property of the tests runs 10 cases, set once in `main`, and the
   edges that random cases met by chance only are examples: the line of
   each kind of value as StatsD writes it, the lines the parser refuses, no

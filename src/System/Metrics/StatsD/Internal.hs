@@ -10,8 +10,6 @@
 -- Copyright   : (c) 2023 JP Rupp
 -- License     : BSD3
 -- Maintainer  : jprupp@protonmail.ch
--- Stability   : experimental
--- Portability : POSIX
 --
 -- Implementation details of "System.Metrics.StatsD". This module is exposed for
 -- testing and for advanced use. Its API may change between minor versions.
@@ -56,7 +54,6 @@ module System.Metrics.StatsD.Internal
     statsLoop,
     statsFlush,
     flushStats,
-    catKey,
     statReports,
     TimingStats (..),
     makeTimingStats,
@@ -362,11 +359,11 @@ newParams :: StatConfig -> StatParams
 newParams cfg
   | valid =
       StatParams
-        { pfx = pfx_namespace,
-          pfxCounter = full_pfx_stats <> counters <> ".",
-          pfxGauge = full_pfx_stats <> gauges <> ".",
-          pfxTimer = full_pfx_stats <> timers <> ".",
-          pfxSet = full_pfx_stats <> sets <> ".",
+        { pfx = pfxNamespace,
+          pfxCounter = fullPfxStats <> counters <> ".",
+          pfxGauge = fullPfxStats <> gauges <> ".",
+          pfxTimer = fullPfxStats <> timers <> ".",
+          pfxSet = fullPfxStats <> sets <> ".",
           newline = cfg.appendNewline,
           stats = cfg.reportStats,
           samples = cfg.reportSamples,
@@ -376,21 +373,21 @@ newParams cfg
   | otherwise = error "StatsD config invalid"
   where
     namespace = C.pack cfg.namespace
-    pfx_stats = C.pack cfg.prefixStats
+    pfxStats = C.pack cfg.prefixStats
     gauges = C.pack cfg.prefixGauge
     counters = C.pack cfg.prefixCounter
     timers = C.pack cfg.prefixTimer
     sets = C.pack cfg.prefixSet
     valid =
-      all validateKey [pfx_stats, gauges, counters, timers, sets]
+      all validateKey [pfxStats, gauges, counters, timers, sets]
         && (C.null namespace || validateKey namespace)
         && cfg.flushInterval > 0
         && all (\pc -> pc > 0 && 100 > pc) cfg.timingPercentiles
-    pfx_namespace =
+    pfxNamespace =
       if C.null namespace
         then ""
         else namespace <> "."
-    full_pfx_stats = pfx_namespace <> pfx_stats <> "."
+    fullPfxStats = pfxNamespace <> pfxStats <> "."
 
 -- | Build a client handle from its parts.
 newStats :: StatConfig -> TVar Metrics -> Socket -> Stats
@@ -423,10 +420,6 @@ flushStats params metrics =
       g m = m {dat = flush <$> m.dat}
       ms = HashMap.map g metrics
    in (rs, ms)
-
--- | Join non-empty key parts with dots.
-catKey :: [ByteString] -> ByteString
-catKey = C.intercalate "." . filter (not . C.null)
 
 -- | Reports for the aggregated data of a metric.
 statReports :: StatParams -> ByteString -> MetricData -> [Report]

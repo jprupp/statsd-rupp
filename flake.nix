@@ -25,13 +25,11 @@
           pkgs = nixpkgs.legacyPackages.${system};
           # what nixpkgs lacks of stack.yaml, and the package itself
           overlay = final: prev:
-            let
-              c = { };
-            in {
+            {
               # Nix runs the tests of the package in its build (doCheck, the
               # default of nixpkgs). The source is only what the build and the
               # tests read, so that a change of the README builds nothing.
-              statsd-rupp = final.callCabal2nix "statsd-rupp" testSource c;
+              statsd-rupp = final.callCabal2nix "statsd-rupp" testSource { };
             };
           librarySource = lib.fileset.toSource {
             root = ./.;

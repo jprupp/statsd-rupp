@@ -1,6 +1,5 @@
 .stack-work/
 *~
 dist-newstyle/
-.haskell-dev/
 dist-haskell-dev*/
 .stack-work-docs/

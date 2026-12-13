@@ -10,36 +10,29 @@ and this project adheres to the
 
 ### Added
 
-- `flake.nix`, for the tests and the documentation with Nix: the package,
-  whose build runs the tests, and a development shell (`nix develop`), in
-  which `haskell-dev --nix` runs Cabal without Hackage.
-  The test suite is now named `spec`, the name `haskell-dev test` runs.
+- `flake.nix`: the package (its build runs the tests) and a development shell
+  (`nix develop`) for Cabal without Hackage.
 
 ### Removed
+
 - `catKey` of `System.Metrics.StatsD.Internal`, which nothing used.
 
 ### Changed
-- The boilerplate `Setup.hs` is gone (the build type is Simple), and so are the
-  unneeded language pragmas of `System.Metrics.StatsD` and of the tests, and
-  the template comments of `package.yaml`.
+
+- The test suite is named `spec`, the name `haskell-dev test` runs.
+- `Setup.hs` is gone (the build type is Simple), and so are the unneeded
+  language pragmas and the template comments of `package.yaml`.
 - The Haddock no longer tells the history of versions before 0.6.0.
 - The package asks for `base >= 4.16` (GHC 9.2), which `OverloadedRecordDot`
   needs, not `base >= 4.7`.
-- `Key` is exported from `System.Metrics.StatsD`, so the pages of the
-  functions that take one link to it; comments no longer link ambiguous
-  names.
-- CI runs through the workflow that the Haskell packages of jprupp share in
+- `Key` is exported from `System.Metrics.StatsD`, so the pages of the functions
+  that take one link to it.
+- CI runs through the workflow shared by jprupp's Haskell packages in
   [jprupp/tools](https://github.com/jprupp/tools), with the check of
   `stack.yaml` for local paths (`check-stack-paths`).
-- A property of the tests runs 10 cases, set once in `main`, and the
-  edges that random cases met by chance only are examples: the line of
-  each kind of value as StatsD writes it, the lines the parser refuses, no
-  timing, one timing, and the median of an even and an odd number.
-- Five tests that repeated others go: the lengths of timing statistics,
-  which the counts of the examples state; two counters created, which the
-  report of two counters creates; the sampling of timings, which runs the
-  sampling of counters; the statistics of an empty timing, which the
-  report of timings reads after its flush.
+- A property of the tests runs 10 cases, set once in `main`; the edges that
+  random cases met by chance only are examples. Five tests that repeated
+  others go.
 
 ## 0.6.0 - 2026-11-15
 

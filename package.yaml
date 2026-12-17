@@ -47,5 +47,5 @@ tests:
     - -with-rtsopts=-N
     dependencies:
     - statsd-rupp
-    - hspec
-    - QuickCheck
+    - hspec < 2.12
+    - QuickCheck < 2.20

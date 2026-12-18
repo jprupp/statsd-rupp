@@ -232,12 +232,11 @@ change between minor versions.
 
 ## Develop
 
-Nix is the everyday builder (`haskell-dev.toml` says so); Stack and Cabal work
-too.
+Nix is the everyday builder (`haskell-dev.toml` says so); Stack works
+too; tests run with `haskell-dev test` or Stack only.
 
 ```sh
 nix develop                    # a shell with GHC, the dependencies, cabal-install and hpack
-nix develop -c cabal test      # build and test with Cabal
 nix develop -c cabal haddock   # the Haddock pages
 nix build                      # the library, with its tests run in Nix's sandbox
 stack test                     # with Stack, on the snapshot of stack.yaml
@@ -257,13 +256,11 @@ The tests (`test/Spec.hs`, [hspec](https://hspec.github.io/) and QuickCheck)
 check the line format against its parser, the statistics against simple
 reference implementations, and what each metric type sends through a local
 socket pair. A property runs 10 cases, set in `main`; pass `--qc-max-success=1000`
-to the test program to search longer (`cabal test --test-options=...` or
-`stack test --test-arguments=...`).
+to the test program to search longer (`stack test --test-arguments=...`).
 
 Tools from [jprupp/tools](https://github.com/jprupp/tools):
 
 ```sh
-haskell-dev test           # tests, with the builder of haskell-dev.toml
 haskell-dev docs           # build the Haddock pages and check the comments
 haskell-format             # format every Haskell file with ormolu
 haskell-release --dry-run  # build, test and pack a release without publishing

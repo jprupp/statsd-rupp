@@ -141,7 +141,7 @@ import Control.Concurrent.Async (link, withAsync)
 import Control.Exception (bracket, throwIO)
 import Control.Monad (when)
 import Data.ByteString.Char8 qualified as C
-import Data.HashSet qualified as HashSet
+import Data.Set qualified as Set
 import Network.Socket qualified as Net
 import System.Metrics.StatsD.Internal
   ( MetricData (..),
@@ -242,7 +242,7 @@ newStatTiming stats key sampling = do
 -- already exists.
 newStatSet :: Stats -> Key -> IO StatSet
 newStatSet stats key = do
-  newMetric stats (C.pack key) (SetData HashSet.empty)
+  newMetric stats (C.pack key) (SetData Set.empty)
   return $ StatSet stats (C.pack key)
 
 -- | Add a number to a counter. The aggregated count is reset to zero after each

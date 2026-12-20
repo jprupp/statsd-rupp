@@ -19,10 +19,9 @@ import Control.Monad
 import Data.ByteString (ByteString)
 import Data.ByteString.Char8 qualified as C
 import Data.Char
-import Data.HashMap.Strict qualified as HashMap
 import Data.List (sort)
+import Data.Map.Strict qualified as Map
 import Data.Maybe
-import Data.Vector qualified as V
 import Network.Socket
 import Network.Socket.ByteString
 import System.Metrics.StatsD
@@ -84,21 +83,21 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
     prop "computes sums" $ \ps ->
       not (null ps) ==> do
         let ts = makeTimingStats ps
-        V.last ts.cumsums `shouldBe` sum ps
+        last ts.cumsums `shouldBe` sum ps
     prop "computes p75 and p95 sums" $ \ps ->
       2 <= length ps ==> do
         let ts = makeTimingStats ps
-        V.last (trimPercentile 95 ts).cumsums `shouldBe` sum (percent 95 ps)
-        V.last (trimPercentile 75 ts).cumsums `shouldBe` sum (percent 75 ps)
+        last (trimPercentile 95 ts).cumsums `shouldBe` sum (percent 95 ps)
+        last (trimPercentile 75 ts).cumsums `shouldBe` sum (percent 75 ps)
     prop "computes sum of squares" $ \ps ->
       not (null ps) ==> do
         let ts = makeTimingStats ps
-        V.last ts.cumsquares `shouldBe` sumsq ps
+        last ts.cumsquares `shouldBe` sumsq ps
     prop "computes p75 and p95 sum of squares" $ \ps ->
       2 <= length ps ==> do
         let ts = makeTimingStats ps
-        V.last (trimPercentile 95 ts).cumsquares `shouldBe` sumsq (percent 95 ps)
-        V.last (trimPercentile 75 ts).cumsquares `shouldBe` sumsq (percent 75 ps)
+        last (trimPercentile 95 ts).cumsquares `shouldBe` sumsq (percent 95 ps)
+        last (trimPercentile 75 ts).cumsquares `shouldBe` sumsq (percent 75 ps)
     it "takes no timing, one, and both sides of the median" $ do
       let stats = makeTimingStats
       median (stats []) `shouldBe` 0
@@ -108,8 +107,8 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
       median (stats [9, 1, 3]) `shouldBe` 3
       -- a percentile of too few timings leaves none, or the lowest
       length (trimPercentile 95 (stats [7])).timings `shouldBe` 0
-      (trimPercentile 75 (stats [9, 3])).timings `shouldBe` V.fromList [3]
-      V.last (trimPercentile 95 (stats [4, 2, 2])).cumsquares `shouldBe` 8
+      (trimPercentile 75 (stats [9, 3])).timings `shouldBe` [3]
+      last (trimPercentile 95 (stats [4, 2, 2])).cumsquares `shouldBe` 8
   describe "client" $ do
     it "sends samples and statistics over UDP" $ do
       withUdpServer $ \(port, receive) -> do
@@ -324,7 +323,7 @@ withMockStats cfg go =
     q <- newTQueueIO
     withAsync (fwd s2 q) $ \a1 -> do
       link a1
-      m <- newTVarIO HashMap.empty
+      m <- newTVarIO Map.empty
       let s = newStats cfg {appendNewline = True} m s1
       withAsync (statsLoop s) $ \a2 -> do
         link a2

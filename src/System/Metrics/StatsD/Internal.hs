@@ -14,7 +14,7 @@
 -- Implementation details of "System.Metrics.StatsD". This module is exposed for
 -- testing and for advanced use. Its API may change between minor versions.
 --
--- Metrics are kept in a 'HashMap' from key to t'Store' inside a 'TVar'. Every
+-- Metrics are kept in a 'Map' from key to t'Store' inside a 'TVar'. Every
 -- reading updates the aggregated 'MetricData' of its metric and increments a
 -- per-metric counter, which is used to decide which samples to send when
 -- sampling. A background loop ('statsLoop') periodically turns the aggregated
@@ -96,13 +96,11 @@ import Data.ByteString.Builder (byteString, char8, intDec, string8, toLazyByteSt
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.Char (isAlphaNum, isAscii)
-import Data.HashMap.Strict (HashMap)
-import Data.HashMap.Strict qualified as HashMap
-import Data.HashSet (HashSet)
-import Data.HashSet qualified as HashSet
 import Data.List (nub, sort)
-import Data.Vector (Vector, (!))
-import Data.Vector qualified as V
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Network.Socket (Socket)
 import Network.Socket qualified as Net
 import Network.Socket.ByteString qualified as Net
@@ -187,7 +185,7 @@ data MetricData
   | -- | timings recorded, most recent first
     TimingData ![Int]
   | -- | distinct elements seen
-    SetData !(HashSet ByteString)
+    SetData !(Set ByteString)
 
 -- | State of a registered metric.
 data Store = Store
@@ -198,7 +196,7 @@ data Store = Store
   }
 
 -- | All registered metrics, by key.
-type Metrics = HashMap ByteString Store
+type Metrics = Map ByteString Store
 
 -- | A single reading, or the value of a report.
 data Value
@@ -279,7 +277,7 @@ data StatSet = StatSet
 -- statistics are reported.
 addMetric :: StatParams -> ByteString -> MetricData -> Metrics -> Metrics
 addMetric params key dat =
-  HashMap.insert key $
+  Map.insert key $
     Store 0 $
       if params.stats then Just dat else Nothing
 
@@ -290,7 +288,7 @@ newMetric stats key store = do
   unless (validateKey key) $ do
     throwIO $ userError "Metric key is invalid"
   e <- atomically $ do
-    exists <- HashMap.member key <$> readTVar stats.metrics
+    exists <- Map.member key <$> readTVar stats.metrics
     if exists
       then return True
       else do
@@ -315,7 +313,7 @@ validateKey t = not (C.null t) && C.all valid t
 -- from a huge value to zero, or below, would be worse than one stuck at its
 -- maximum.
 addReading :: Value -> ByteString -> Metrics -> Metrics
-addReading reading = HashMap.adjust adjust
+addReading reading = Map.adjust adjust
   where
     adjust m = m {index = m.index + 1, dat = change <$> m.dat}
     change store = case (reading, store) of
@@ -329,7 +327,7 @@ addReading reading = HashMap.adjust adjust
       (Timing t, TimingData s) ->
         TimingData (t : s)
       (Set e, SetData s) ->
-        SetData (HashSet.insert e s)
+        SetData (Set.insert e s)
       _ -> error "Stats reading mismatch"
 
 -- | Apply a reading and return the updated reading count of the metric, or
@@ -337,7 +335,7 @@ addReading reading = HashMap.adjust adjust
 newReading :: Stats -> ByteString -> Value -> STM Int
 newReading stats key reading = do
   modifyTVar stats.metrics (addReading reading key)
-  maybe 0 (.index) . HashMap.lookup key
+  maybe 0 (.index) . Map.lookup key
     <$> readTVar stats.metrics
 
 -- | Record a reading and, if samples are reported, send it subject to the
@@ -351,7 +349,7 @@ processSample stats sampling key val = do
 
 -- | Create an empty set of metrics.
 newMetrics :: IO (TVar Metrics)
-newMetrics = newTVarIO HashMap.empty
+newMetrics = newTVarIO Map.empty
 
 -- | Validate a configuration and derive its parameters. Calls 'error' if the
 -- configuration is invalid.
@@ -416,9 +414,9 @@ statsFlush stats = do
 flushStats :: StatParams -> Metrics -> ([Report], Metrics)
 flushStats params metrics =
   let f xs key m = maybe xs ((<> xs) . statReports params key) m.dat
-      rs = HashMap.foldlWithKey' f [] metrics
+      rs = Map.foldlWithKey' f [] metrics
       g m = m {dat = flush <$> m.dat}
-      ms = HashMap.map g metrics
+      ms = Map.map g metrics
    in (rs, ms)
 
 -- | Reports for the aggregated data of a metric.
@@ -446,35 +444,35 @@ statReports params key dat = case dat of
   SetData s ->
     [ Report
         { key = params.pfxSet <> key <> ".count",
-          value = Counter (HashSet.size s),
+          value = Counter (Set.size s),
           rate = 1.0
         }
     ]
   TimingData s -> timingReports params key s
 
 -- | Sorted timings with precomputed running totals, so that statistics for
--- any percentile can be read off a prefix of the vectors.
+-- any percentile can be read off a prefix of the lists.
 data TimingStats = TimingStats
   { -- | timings in ascending order
-    timings :: !(Vector Int),
+    timings :: ![Int],
     -- | running sums of the timings
-    cumsums :: !(Vector Int),
+    cumsums :: ![Int],
     -- | running sums of the squares of the timings
-    cumsquares :: !(Vector Int)
+    cumsquares :: ![Int]
   }
   deriving (Eq, Ord, Show, Read)
 
 -- | Sort timings and compute their running totals.
 --
 -- Sorting once and keeping running sums lets every percentile's count, sum,
--- mean and sum of squares be read from a prefix of the vectors in constant time,
+-- mean and sum of squares be read from a prefix of the lists in constant time,
 -- instead of recomputing them for each percentile.
 makeTimingStats :: [Int] -> TimingStats
 makeTimingStats timings =
   TimingStats
-    { timings = V.fromList sorted,
-      cumsums = V.fromList (cumulativeSums sorted),
-      cumsquares = V.fromList (cumulativeSquares sorted)
+    { timings = sorted,
+      cumsums = cumulativeSums sorted,
+      cumsquares = cumulativeSquares sorted
     }
   where
     sorted = sort timings
@@ -495,7 +493,7 @@ trimPercentile pc ts =
       cumsquares = f ts.cumsquares
     }
   where
-    f ls = V.take (length ls * pc `div` 100) ls
+    f ls = take (length ls * pc `div` 100) ls
 
 -- | Suffix for statistics of a percentile: empty for 100, @_N@ otherwise.
 percentileSuffix :: Int -> ByteString
@@ -509,7 +507,7 @@ computeRate params i = i * 1000 `div` params.flush
 
 -- | Integer mean of the timings. Must not be called on empty stats.
 mean :: TimingStats -> Int
-mean ts = V.last ts.cumsums `div` length ts.timings
+mean ts = last ts.cumsums `div` length ts.timings
 
 -- | Reports for a timing metric at one percentile.
 timingStats :: StatParams -> ByteString -> TimingStats -> Int -> [Report]
@@ -519,10 +517,10 @@ timingStats params key tstats pc =
       [mkr "count_ps" (Counter rate) | pc == 100],
       [mkr "std" (Timing (stdev ts)) | pc == 100, not empty],
       [mkr "mean" (Timing (mean ts)) | not empty],
-      [mkr "upper" (Timing (V.last ts.timings)) | not empty],
-      [mkr "lower" (Timing (V.head ts.timings)) | not empty],
-      [mkr "sum" (Timing (V.last ts.cumsums)) | not empty],
-      [mkr "sum_squares" (Timing (V.last ts.cumsquares)) | not empty],
+      [mkr "upper" (Timing (last ts.timings)) | not empty],
+      [mkr "lower" (Timing x) | x : _ <- [ts.timings]],
+      [mkr "sum" (Timing (last ts.cumsums)) | not empty],
+      [mkr "sum_squares" (Timing (last ts.cumsquares)) | not empty],
       [mkr "median" (Timing (median ts)) | not empty]
     ]
   where
@@ -548,18 +546,18 @@ stdev ts =
   where
     len = length ts.timings
     var = fromIntegral ds / fromIntegral len :: Double
-    ds = sum $ map ((^ (2 :: Int)) . subtract (mean ts)) (V.toList ts.timings)
+    ds = sum $ map ((^ (2 :: Int)) . subtract (mean ts)) ts.timings
 
 -- | Median of the timings, or @0@ if there are none.
 median :: TimingStats -> Int
 median ts
   | null ts.timings = 0
   | even (length ts.timings) =
-      let lower = ts.timings ! middle
-          upper = ts.timings ! subtract 1 middle
+      let lower = ts.timings !! middle
+          upper = ts.timings !! subtract 1 middle
        in (lower + upper) `div` 2
   | otherwise =
-      ts.timings ! middle
+      ts.timings !! middle
   where
     middle = length ts.timings `div` 2
 
@@ -568,7 +566,7 @@ flush :: MetricData -> MetricData
 flush (CounterData _) = CounterData 0
 flush (GaugeData g) = GaugeData g
 flush (TimingData _) = TimingData []
-flush (SetData _) = SetData HashSet.empty
+flush (SetData _) = SetData Set.empty
 
 -- | Turn a sample into a report if the sampling rate selects it.
 toReport :: StatParams -> Sample -> Maybe Report

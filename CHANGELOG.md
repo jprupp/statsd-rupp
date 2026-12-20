@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to the
 [Haskell Package Versioning Policy](https://pvp.haskell.org/).
 
+## Unreleased
+
+### Changed
+
+- Metrics and sets are kept in `containers` (`Data.Map.Strict`, `Data.Set`)
+  and the timing statistics in plain lists, so the package no longer needs
+  `unordered-containers` or `vector`. The fields `timings`, `cumsums` and
+  `cumsquares` of `TimingStats` are lists, and `Metrics` is a `Map`. Reports
+  of one flush now come in the sorted order of the metric keys.
+
 ## 0.7.0 - 2026-12-15
 
 ### Added

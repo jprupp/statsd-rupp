@@ -1,5 +1,5 @@
 name:                statsd-rupp
-version: 0.7.0
+version: 0.8.0
 github:              jprupp/statsd-rupp
 license:             BSD3
 author:              JP Rupp

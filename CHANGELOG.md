@@ -16,6 +16,11 @@ and this project adheres to the
   `cumsquares` of `TimingStats` are lists, and `Metrics` is a `Map`. Reports
   of one flush now come in the sorted order of the metric keys.
 
+### Removed
+
+- `stack.yaml` and `flake.nix`: those of [jprupp/haskoin](https://github.com/jprupp/haskoin)
+  build the package.
+
 ## 0.7.0 - 2026-12-15
 
 ### Added

@@ -3,4 +3,5 @@
 dist-newstyle/
 dist-haskell-dev*/
 .stack-work-docs/
+.stack-work-release/
 # written from package.yaml by hpack, never committed

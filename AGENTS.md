@@ -1,9 +1,11 @@
-# Instructions for agents
+# statsd-rupp
 
-The rules shared by all Haskoin packages (build and test, documentation, line
-length, scripts) are in the `AGENTS.md` of
-[jprupp/haskoin](https://github.com/jprupp/haskoin). Here is only what is
-particular to this package.
+A StatsD client.
 
-Keep the tables of configuration and metric names in `README.md` in step with
-`StatConfig`, `defStatConfig` and the names the code sends.
+Work on it: the [statsd-rupp](.agents/skills/statsd-rupp/SKILL.md) skill.
+
+The project's rules are in the
+[AGENTS.md of jprupp/haskoin](https://github.com/jprupp/haskoin/blob/master/AGENTS.md)
+(`../../AGENTS.md` in a checkout of it). Its [skills](https://github.com/jprupp/haskoin/tree/master/.agents/skills), in
+`../../.agents/skills`, hold the workflows and their rules: `feature` for any change, `run-tests` for tests,
+`merge-feature` for master, `release` for Hackage.

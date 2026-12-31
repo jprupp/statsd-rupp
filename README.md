@@ -232,26 +232,8 @@ change between minor versions.
 
 ## Develop
 
-The `stack.yaml` and the Nix flake that build this package are in
-[jprupp/haskoin](https://github.com/jprupp/haskoin), which has every package of the
-project as a submodule, this one in `repos/statsd-rupp`. In a clone of it:
-
-```sh
-stack test statsd-rupp                                       # build and test with Stack
-nix build '.?submodules=1#statsd-rupp'                       # the library
-nix build '.?submodules=1#checks.x86_64-linux.statsd-rupp'   # the same, with its tests run in Nix's sandbox
-nix develop '.?submodules=1#statsd-rupp'                     # a shell with GHC and the dependencies
-```
-
-[haskell-dev](https://github.com/jprupp/tools) is the everyday tool: in the folder of this package, `haskell-dev build`,
-`haskell-dev test` and `haskell-dev docs` run Cabal in that shell, compiling only what changed; `--stack` runs one of
-them with Stack instead.
-
-Nix sees only files that git knows: `git add -N` a new file before building. The flake names the project's binary
-cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
-
-`package.yaml` is the source of the package description; change it, not
-`statsd-rupp.cabal`, which [hpack](https://github.com/sol/hpack) generates.
+Follow the [Haskoin development guide](https://github.com/jprupp/haskoin/blob/master/DEVELOPMENT.md).
+In `repos/statsd-rupp`, run `haskell-dev test`.
 
 The tests (`test/Spec.hs`, [hspec](https://hspec.github.io/) and QuickCheck)
 check the line format against its parser, the statistics against simple
@@ -259,18 +241,7 @@ reference implementations, and what each metric type sends through a local
 socket pair. A property runs 10 cases, set in `main`; pass `--qc-max-success=1000`
 to the test program to search longer (`stack test statsd-rupp --test-arguments=...`).
 
-Tools from [jprupp/tools](https://github.com/jprupp/tools):
-
-```sh
-haskell-dev docs           # build the Haddock pages and check the comments
-haskell-format             # format every Haskell file with ormolu
-haskell-release --dry-run  # build, test and pack a release without publishing
-```
-
-Pull requests are welcome. Format with [Ormolu](https://github.com/tweag/ormolu),
-add tests for the behaviour you change, and describe the change in
-`CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.0.0/), with
-[PVP](https://pvp.haskell.org/) versions).
+Versions follow the [PVP](https://pvp.haskell.org/).
 
 ## License
 

@@ -41,8 +41,8 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
   describe "parser" $ do
     prop "formats and parses a report" $ \r ->
       (parseReport . formatReport) r `shouldBe` Just r
-    it "writes each kind of value as StatsD does, and reads it back" $
-      forM_
+    it "writes each kind of value as StatsD does, and reads it back"
+      $ forM_
         [ (Report "a" (Counter 7) 1.0, "a:7|c"),
           (Report "a" (Counter 0) 0.25, "a:0|c|@0.25"),
           (Report "b" (Gauge 5 False) 1.0, "b:5|g"),
@@ -51,9 +51,9 @@ main = hspecWith defaultConfig {configQuickCheckMaxSuccess = Just 10} $ do
           (Report "t" (Timing 12) 0.5, "t:12|ms|@0.5"),
           (Report "s" (Set "x.y") 1.0, "s:x.y|s")
         ]
-        $ \(r, line) -> do
-          formatReport r `shouldBe` line
-          parseReport line `shouldBe` Just r
+      $ \(r, line) -> do
+        formatReport r `shouldBe` line
+        parseReport line `shouldBe` Just r
     it "refuses a rate of one or none, a bad key, and an unknown type" $
       forM_ ["a:7|c|@1.0", "a:7|c|@0", "a:7|c|0.5", "a b:7|c", "a:7|x", "a:-7|c", "a:7", "a:7|c|@0.5|z"] $ \line ->
         (line, parseReport line :: Maybe Report) `shouldBe` (line, Nothing)

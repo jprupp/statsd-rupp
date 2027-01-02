@@ -35,7 +35,7 @@ dependencies:
 ```
 
 or in the `build-depends` of your `.cabal` file. If your Stack snapshot has no
-`statsd-rupp` or an older one, add `statsd-rupp-0.6.0` to `extra-deps` in
+`statsd-rupp` or an older one, add `statsd-rupp-0.8.0` to `extra-deps` in
 `stack.yaml`. It needs GHC 9.2 or later (`OverloadedRecordDot`) and has no C
 dependencies.
 
